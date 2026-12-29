@@ -292,7 +292,7 @@ async function register (req, res, next) {
       }
 
       // Always send mail to site owner
-      utils.asyncMail(false, req.site.name + '. API User registered: ' + username, 'Name: ' + params.name + '\r\nEmail: ' + params.email)
+      await utils.asyncMail(false, req.site.name + '. API User registered: ' + username, 'Name: ' + params.name + '\r\nEmail: ' + params.email)
 
       const token = jwt.sign({ id: dbuser.id }, process.env.JWT_SECRET)
       console.log('REGISTERED', dbuser.id)
@@ -467,7 +467,8 @@ async function forgotpwd (req, res, next) {
           if (dbpubmail.sendToUser) {
             // {{site.url}}/resetpwd?{{resettokens}}
             const data = {
-              resettokens: dbuser.resettoken // Don't use eg t= as = gets mangled sometimes in plain text to &#x3D;
+              resettokens: dbuser.resettoken, // Don't use eg t= as = gets mangled sometimes in plain text to &#x3D;
+              mailexpires: dbuser.resetexpires // Don't send the link once it has stopped working
             }
             await mailutils.sendOneTemplate(dbuser.id, dbpubmail, req.site, false, false, dbuser, false, false, false, false, data)
           }

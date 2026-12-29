@@ -236,7 +236,7 @@ async function sendMail (req, res, next) {
     body = body(data)
 
     for (const recipient of recipients) {
-      utils.asyncMail(recipient, subject, body)
+      await utils.asyncMail(recipient, subject, body)
     }
 
     logger.log4req(req, 'Sending mail. Recipients:', recipients.length)

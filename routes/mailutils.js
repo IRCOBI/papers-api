@@ -152,13 +152,13 @@ async function sendOneTemplate (dbuserid, dbpubmail, site, dbpub, dbformfields, 
   const entryId = dbentry ? dbentry.id : null
   if (recipients.length > 0) {
     for (const recipient of recipients) {
-      utils.asyncMail(recipient.email, subject, body, bcc)
+      await utils.asyncMail(recipient.email, subject, body, bcc, data.mailexpires)
       await dbutils.addActionLog(null, 'add', dbuserid, recipient.id, submitId, entryId, null, null, null, dbpubmail.id)
       bcc = false // Owners get one copy, not one per recipient
     }
   } else {
     for (const bccEmail of bccEmails) {
-      utils.asyncMail(bccEmail, subject, body, false)
+      await utils.asyncMail(bccEmail, subject, body, false, data.mailexpires)
     }
   }
   for (const bccOwner of bccOwners) {

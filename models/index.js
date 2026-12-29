@@ -95,6 +95,7 @@ dbs.deleteall = async () => { // sqlite_sequence
     await dbs.pubs.destroy({ truncate: true })
     await dbs.sites.destroy({ truncate: true })
     await dbs.logs.destroy({ truncate: true })
+    await dbs.mailouts.destroy({ truncate: true })
     await dbs.users.destroy({ truncate: true })
     const tables = await sequelize.query("SELECT name FROM `sqlite_schema` WHERE type = 'table' AND name NOT LIKE 'sqlite_%'; ", { type: QueryTypes.SELECT })
     for (const table of tables) {

@@ -103,22 +103,26 @@ app.checkDatabases = async function (setupdb) {
     // Use first site to set mail transport
     const site = sites[0]
     const privatesettings = site.privatesettings
+    let transport = false
     const stopmail = ('stopmailfile' in privatesettings) && fs.existsSync(privatesettings.stopmailfile)
     if (stopmail) {
       logger.log('Stop mail file exists: ' + privatesettings.stopmailfile)
-      utils.setMailProblem('Email sending has been stopped (stop mail file present)')
+      utils.stopMail('Email sending has been stopped (stop mail file present)')
     } else if ('transport-sendmail' in privatesettings && 'transport-newline' in privatesettings && 'transport-path' in privatesettings && 'email-from' in privatesettings) {
       try {
         if (privatesettings['transport-sendmail']) {
-          const _transport = nodemailer.createTransport({
+          transport = nodemailer.createTransport({
             sendmail: privatesettings['transport-sendmail'],
             newline: privatesettings['transport-newline'],
             path: privatesettings['transport-path']
           })
-          app.set('transport', _transport)
         } else { // SMTP
           const transportOptions = {
-            host: privatesettings['transport-host']
+            host: privatesettings['transport-host'],
+            // The defaults are far longer. Mail that can't be sent is kept and tried again
+            connectionTimeout: 10 * 1000,
+            greetingTimeout: 10 * 1000,
+            socketTimeout: 60 * 1000
           }
           if (privatesettings['transport-port']) transportOptions.port = privatesettings['transport-port']
           if (privatesettings['transport-pool']) transportOptions.pool = privatesettings['transport-pool']
@@ -129,26 +133,23 @@ app.checkDatabases = async function (setupdb) {
               pass: privatesettings['transport-auth-pass']
             }
           }
-          const _transport = nodemailer.createTransport(transportOptions)
-          if (_transport) {
-            const rv = await _transport.verify()
-            console.log('transport verify', rv)
-            app.set('transport', _transport)
-          }
+          transport = nodemailer.createTransport(transportOptions)
         }
       } catch (e) {
         logger.log('Cannot create mail transport', e.message)
-        utils.setMailProblem('Cannot connect to the mail server, so emails are not being sent: ' + e.message)
+        utils.setMailProblem('Cannot set up mail, so emails are not being sent: ' + e.message)
       }
     } else {
       logger.log('Mail transport parameters not specified')
       utils.setMailProblem('Mail settings are missing, so emails are not being sent')
     }
-    const transport = app.get('transport')
     if (transport && privatesettings['admin-email']) {
       utils.setMailTransport(transport, privatesettings['email-from'], privatesettings['admin-email'], site.name)
       // Startup email disabled - normal behavior on GCP Cloud Run
       // utils.asyncMail(false, site.name + ' - API RESTARTED ' + process.env.version, 'Server time: ' + global.starttime)
+
+      // Send anything left from last time. Don't wait for it: the site must start even if the mail server can't be reached
+      utils.retryMail()
     }
     return 1
   } catch (error) {
@@ -225,6 +226,7 @@ const intervalSeconds = 60 * intervalMinutes
 if (!process.env.TESTING) {
   setTimeout(backgroundRunner, startupSeconds * 1000, app)
   setInterval(backgroundRunner, intervalSeconds * 1000, app)
+  setInterval(utils.retryMail, 5 * 60 * 1000)
 }
 
 logger.log('papers API app started: process ', process.pid)
